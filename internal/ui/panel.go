@@ -49,6 +49,7 @@ const (
 	rightNodes rightMode = iota
 	rightPods
 	rightContainers
+	rightTop
 )
 
 // dashPod es un pod detallado para el panel derecho.
@@ -459,8 +460,8 @@ func (m Model) panelGeometry() panelGeom {
 	}
 	topY0 := 6
 	nodeY0 := topY0 + 2
-	if m.rightMode == rightPods {
-		nodeY0++ // el blade PODS tiene encabezado de columnas
+	if m.rightMode == rightPods || m.rightMode == rightTop {
+		nodeY0++ // PODS y TOP tienen encabezado de columnas
 	}
 	return panelGeom{
 		topH: topH, cardRows: rows, perRow: perRow,
@@ -635,6 +636,8 @@ func (m Model) renderRightPanel(width, height int) string {
 		return m.renderRightContainers(width, height)
 	case rightPods:
 		return m.renderRightPods(width, height)
+	case rightTop:
+		return m.renderTop(width, height)
 	default:
 		return m.renderNodesPanel(width, height)
 	}
@@ -835,10 +838,14 @@ func (m Model) rightWindow(height int) (offset, visible int) {
 	n := len(m.rightPods())
 	cursor := m.rightCursor
 	visible = height - 5 // borde + título + encabezado + pie
-	if m.rightMode == rightContainers {
+	switch m.rightMode {
+	case rightContainers:
 		n = len(m.rightContainers())
 		cursor = m.contCursor
 		visible = height - 4 // sin encabezado
+	case rightTop:
+		n = len(m.topPods())
+		cursor = m.topCursor
 	}
 	if visible < 1 {
 		visible = 1
@@ -980,6 +987,130 @@ func (m Model) renderRightPods(width, height int) string {
 		Height(height-2).
 		Padding(0, 1).
 		Render(strings.Join(lines, "\n"))
+}
+
+// topEntry es un pod con su namespace para el blade TOP.
+type topEntry struct {
+	ns  string
+	pod dashPod
+}
+
+// topPods aplana todos los pods, filtra y ordena por uso (CPU o MEM).
+func (m Model) topPods() []topEntry {
+	if m.dashPods == nil {
+		return nil
+	}
+	nss := make([]string, 0, len(m.dashPods))
+	for ns := range m.dashPods {
+		nss = append(nss, ns)
+	}
+	sort.Strings(nss)
+	q := strings.ToLower(m.filter)
+	out := []topEntry{}
+	for _, ns := range nss {
+		for _, p := range m.dashPods[ns] {
+			if q != "" && !strings.Contains(strings.ToLower(ns+"/"+p.name), q) {
+				continue
+			}
+			out = append(out, topEntry{ns: ns, pod: p})
+		}
+	}
+	byMem := m.topByMem
+	sort.SliceStable(out, func(i, j int) bool {
+		pi, pj := out[i].pod.cpuPct, out[j].pod.cpuPct
+		if byMem {
+			pi, pj = out[i].pod.memPct, out[j].pod.memPct
+		}
+		if (pi < 0) != (pj < 0) {
+			return pj < 0 // conocidos primero
+		}
+		if pi != pj {
+			return pi > pj
+		}
+		if out[i].ns != out[j].ns {
+			return out[i].ns < out[j].ns
+		}
+		return out[i].pod.name < out[j].pod.name
+	})
+	return out
+}
+
+// topSelection devuelve ns y pod del TOP bajo el cursor.
+func (m Model) topSelection() (string, string) {
+	entries := m.topPods()
+	if m.topCursor >= 0 && m.topCursor < len(entries) {
+		return entries[m.topCursor].ns, entries[m.topCursor].pod.name
+	}
+	return "", ""
+}
+
+// topTailWidth calcula el ancho fijo de la fila TOP.
+func topTailWidth() int {
+	return 2 + podWUse + 1 + podWPct + 2 + podWUse + 1 + podWPct + 2 + 10
+}
+
+// renderTopRow dibuja una fila del TOP con barra de la métrica ordenada.
+func (m Model) renderTopRow(e topEntry, nameW int) string {
+	p := e.pod
+	pct := p.cpuPct
+	if m.topByMem {
+		pct = p.memPct
+	}
+	tail := fmt.Sprintf("  %*s %s  %*s %s  %s",
+		podWUse, fit(compactUse(p.cpu, p.cpuPct, true), podWUse), compactPct(p.cpuPct),
+		podWUse, fit(compactUse(p.mem, p.memPct, false), podWUse), compactPct(p.memPct),
+		usageBar(pct, 10))
+	name := ansi.Truncate(e.ns+"/"+p.name, nameW, "…")
+	return fmt.Sprintf("%s %-*s%s", statusIcon(p.status), nameW, name, tail)
+}
+
+// topRowHeader dibuja el encabezado del TOP.
+func topRowHeader(nameW int, sortKey string) string {
+	h := fmt.Sprintf("  %-*s  %*s %*s  %*s %*s  %-*s",
+		nameW, "POD", podWUse, "CPU", podWPct, "%", podWUse, "MEM", podWPct, "%", 10, sortKey)
+	return styleMuted.Render(h)
+}
+
+// renderTop dibuja el blade de pods ordenados por uso.
+func (m Model) renderTop(width, height int) string {
+	entries := m.topPods()
+	offset, visible := m.rightWindow(height)
+	inner := width - 4
+	if inner < 10 {
+		inner = 10
+	}
+	sortKey := "CPU"
+	if m.topByMem {
+		sortKey = "MEM"
+	}
+	nameW := inner - 2 - topTailWidth()
+	if nameW < 8 {
+		nameW = 8
+	}
+	title := styleSideTitle.Render(fmt.Sprintf("TOP · %d pods · by %s", len(entries), sortKey))
+	lines := []string{title, ansi.Truncate(topRowHeader(nameW, sortKey), inner, "")}
+	if len(entries) == 0 {
+		lines = append(lines, styleMuted.Render("(no pods)"))
+	}
+	end := offset + visible
+	if end > len(entries) {
+		end = len(entries)
+	}
+	for i := offset; i < end; i++ {
+		p := entries[i].pod
+		row := ansi.Truncate(m.renderTopRow(entries[i], nameW), inner, "")
+		if i == m.topCursor {
+			row = highlightRow(row, inner, m.focus == focusNodes)
+		} else if isDeadPod(p.status) {
+			row = deadRow(row, inner)
+		}
+		lines = append(lines, row)
+	}
+	for len(lines) < visible+2 {
+		lines = append(lines, "")
+	}
+	lines = append(lines, styleMuted.Render("↵ explorer · l logs · s sort · esc nodes"))
+	return m.rightFrame(lines, width, height)
 }
 
 // renderNodesPanel dibuja los nodos con mini gráficas de uso.

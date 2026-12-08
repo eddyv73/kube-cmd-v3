@@ -316,12 +316,25 @@ func (m Model) renderHelp() string {
 			})
 		}
 		if m.focus == focusNodes {
+			if m.rightMode == rightTop {
+				return m.helpLine([][2]string{
+					{"↑↓", "pod"},
+					{"↵", "explorer"},
+					{"l", "logs"},
+					{"D", "describe"},
+					{"x", "menu"},
+					{"s", "sort"},
+					{"esc", "nodes"},
+					{"q", "quit"},
+				})
+			}
 			if m.rightMode == rightContainers {
 				return m.helpLine([][2]string{
 					{"↑↓", "container"},
 					{"↵", "explorer"},
 					{"l", "logs"},
 					{"x", "menu"},
+					{"T", "top"},
 					{"o", "deploys"},
 					{"N", "network"},
 					{"/", "filter"},
@@ -336,6 +349,7 @@ func (m Model) renderHelp() string {
 					{"l", "logs"},
 					{"D", "describe"},
 					{"x", "menu"},
+					{"T", "top"},
 					{"o", "deploys"},
 					{"N", "network"},
 					{"/", "filter"},
@@ -346,6 +360,7 @@ func (m Model) renderHelp() string {
 			return m.helpLine([][2]string{
 				{"↑↓", "move"},
 				{"↵", "describe"},
+				{"T", "top"},
 				{"tab", "cards"},
 				{"t", "tables"},
 				{"r", "refresh"},
@@ -359,6 +374,7 @@ func (m Model) renderHelp() string {
 			{"N", "network"},
 			{"l", "logs"},
 			{"x", "menu"},
+			{"T", "top"},
 			{"←→", "fold"},
 			{"tab", "nodes"},
 			{"t", "tables"},

@@ -21,6 +21,8 @@ A beautiful terminal interface for working with Kubernetes, written in Go with
 - **Dead pods in red**: failed rows are shaded to spot them instantly.
 - **Containers blade**: inside the pod, % per container with
   bars, animated sparkline and direct logs for each one.
+- **TOP blade** with `T`: all pods ranked by CPU (or MEM with `s`),
+  with bars, explorer, logs and menu per row.
 - **Visible requests/limits**: usage/cap/request in pods and containers
   (`CPU 110m/1 11% (req 100m)`).
 - **Fancy describe** with `D`: hero with status, containers,
@@ -78,6 +80,7 @@ DASH:
 | `o`         | Open namespace deployments          |
 | 2nd click   | Pods blade → containers             |
 | `↵` on pod  | View containers with %              |
+| `T`         | TOP pods by usage (`s` sorts)       |
 | `esc`       | Blade back (pods → NODES)           |
 | `l` / `D`   | Pod logs / fancy describe           |
 | `x`         | Pod context menu                    |

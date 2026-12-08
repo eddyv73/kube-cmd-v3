@@ -224,6 +224,15 @@ func (m Model) mouseWheel(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			m.clampRightCursor()
 			return m, nil
 		}
+		if m.rightMode == rightTop {
+			if up {
+				m.topCursor -= step
+			} else {
+				m.topCursor += step
+			}
+			m.clampTopCursor()
+			return m, nil
+		}
 		if up {
 			m.nodeCursor--
 		} else {
@@ -458,6 +467,24 @@ func (m Model) clickPanel(x, y int) (tea.Model, tea.Cmd) {
 			m.focus = focusNodes
 			return m, nil
 		}
+		if m.rightMode == rightTop {
+			offset, visible := m.rightWindow(g.topH)
+			rel := y - g.nodeY0
+			if rel >= visible {
+				return m, nil
+			}
+			idx := offset + rel
+			entries := m.topPods()
+			if idx < 0 || idx >= len(entries) {
+				return m, nil
+			}
+			if idx == m.topCursor && m.focus == focusNodes {
+				return m.openPodExplorer(entries[idx].ns, entries[idx].pod.name)
+			}
+			m.topCursor = idx
+			m.focus = focusNodes
+			return m, nil
+		}
 		if m.rightMode == rightPods {
 			offset, visible := m.rightWindow(g.topH)
 			rel := y - g.nodeY0
@@ -549,6 +576,18 @@ func (m *Model) menuPodAt(x, y int) (string, string, bool) {
 			m.contCursor = idx
 			m.focus = focusNodes
 			return m.rightNS, m.rightPod, true
+		}
+		if m.rightMode == rightTop {
+			offset, visible := m.rightWindow(g.topH)
+			rel := y - g.nodeY0
+			idx := offset + rel
+			entries := m.topPods()
+			if rel >= visible || idx < 0 || idx >= len(entries) {
+				return "", "", false
+			}
+			m.topCursor = idx
+			m.focus = focusNodes
+			return entries[idx].ns, entries[idx].pod.name, true
 		}
 		if m.rightMode == rightPods {
 			offset, visible := m.rightWindow(g.topH)

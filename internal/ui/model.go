@@ -128,6 +128,8 @@ type Model struct {
 	rightPod     string
 	rightCursor  int
 	contCursor   int
+	topCursor    int
+	topByMem     bool
 	podHist      map[string][]float64
 	promURL      string
 	promNet      map[string]k8s.NetRate
@@ -559,6 +561,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 			m.clampRightCursor()
+		}
+		if m.rightMode == rightTop {
+			m.clampTopCursor()
 		}
 		for _, ns := range m.statsOrder {
 			h := append(m.history[ns], m.stats[ns].restarts)
@@ -1128,8 +1133,23 @@ func (m *Model) clampContCursor() {
 	}
 }
 
+func (m *Model) clampTopCursor() {
+	entries := m.topPods()
+	if len(entries) == 0 {
+		m.topCursor = 0
+	} else if m.topCursor >= len(entries) {
+		m.topCursor = len(entries) - 1
+	} else if m.topCursor < 0 {
+		m.topCursor = 0
+	}
+}
+
 // rightSelection devuelve ns, pod y contenedor ("" si no aplica) del blade.
 func (m Model) rightSelection() (ns, pod, container string) {
+	if m.rightMode == rightTop {
+		ns, pod := m.topSelection()
+		return ns, pod, ""
+	}
 	ns = m.rightNS
 	if m.rightMode == rightContainers {
 		pod = m.rightPod
@@ -1169,6 +1189,7 @@ func (m Model) goBack() (tea.Model, tea.Cmd) {
 		m.clampCursors()
 		m.clampRightCursor()
 		m.clampContCursor()
+		m.clampTopCursor()
 		return m, nil
 	}
 	if m.rightMode == rightContainers {
@@ -1176,7 +1197,7 @@ func (m Model) goBack() (tea.Model, tea.Cmd) {
 		m.focus = focusNodes
 		return m, nil
 	}
-	if m.rightMode == rightPods {
+	if m.rightMode == rightPods || m.rightMode == rightTop {
 		return m.backToNodes()
 	}
 	return m, nil
@@ -1314,6 +1335,7 @@ func (m Model) handleFilterInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.clampCursors()
 	m.clampRightCursor()
 	m.clampContCursor()
+	m.clampTopCursor()
 	return m, nil
 }
 
@@ -1409,8 +1431,19 @@ func (m Model) handlePanelKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.focus = focusSidebar
 		m.jumpHeader(-1)
 		return m, nil
+	case "T":
+		m.rightMode = rightTop
+		m.focus = focusNodes
+		m.clampTopCursor()
+		return m, nil
+	case "s":
+		if m.rightMode == rightTop {
+			m.topByMem = !m.topByMem
+			m.clampTopCursor()
+		}
+		return m, nil
 	case "l":
-		if m.focus == focusNodes && (m.rightMode == rightPods || m.rightMode == rightContainers) {
+		if m.focus == focusNodes && m.rightMode != rightNodes {
 			ns, pod, container := m.rightSelection()
 			if pod != "" {
 				m.loading = true
@@ -1428,7 +1461,7 @@ func (m Model) handlePanelKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "D":
-		if m.focus == focusNodes && (m.rightMode == rightPods || m.rightMode == rightContainers) {
+		if m.focus == focusNodes && m.rightMode != rightNodes {
 			ns, pod, _ := m.rightSelection()
 			if pod != "" {
 				m.loading = true
@@ -1446,7 +1479,7 @@ func (m Model) handlePanelKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "x":
-		if m.focus == focusNodes && (m.rightMode == rightPods || m.rightMode == rightContainers) {
+		if m.focus == focusNodes && m.rightMode != rightNodes {
 			ns, pod, _ := m.rightSelection()
 			if pod != "" {
 				return m, m.openPodMenu(ns, pod)
@@ -1484,6 +1517,32 @@ func (m Model) handlePanelKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if m.focus == focusNodes {
+		if m.rightMode == rightTop {
+			entries := m.topPods()
+			switch key {
+			case "up", "k":
+				m.topCursor--
+			case "down", "j":
+				m.topCursor++
+			case "pgup":
+				m.topCursor -= 10
+			case "pgdown":
+				m.topCursor += 10
+			case "home":
+				m.topCursor = 0
+			case "end":
+				m.topCursor = len(entries) - 1
+			case "enter":
+				if ns, pod := m.topSelection(); pod != "" {
+					return m.openPodExplorer(ns, pod)
+				}
+				return m, nil
+			default:
+				return m, nil
+			}
+			m.clampTopCursor()
+			return m, nil
+		}
 		if m.rightMode == rightContainers {
 			ctrs := m.rightContainers()
 			switch key {
