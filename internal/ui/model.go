@@ -129,6 +129,9 @@ type Model struct {
 	rightCursor  int
 	contCursor   int
 	podHist      map[string][]float64
+	promURL      string
+	promNet      map[string]k8s.NetRate
+	promErr      error
 	filter       string
 	filtering    bool
 	tabFilter    string
@@ -232,6 +235,9 @@ func (m Model) refreshDataCmd() tea.Cmd {
 		return nsDeploysCmd(m.nsDash.ns, m.demo, m.client)
 	}
 	if m.view == viewPanel {
+		if m.promURL != "" || m.demo {
+			return tea.Batch(fetchPanelCmd(m.demo, m.client), promCmd(m.promURL, m.demo))
+		}
 		return fetchPanelCmd(m.demo, m.client)
 	}
 	return m.fetchCurrent()
@@ -255,6 +261,31 @@ func fetchPanelCmd(demo bool, c *k8s.Client) tea.Cmd {
 		usage, _ := c.PodUsage()
 		return panelMsg{pods: pods, nodes: nodes, live: live, usage: usage}
 	}
+}
+
+// promMsg trae bytes/s por pod desde Prometheus ("ns/pod").
+type promMsg struct {
+	rates map[string]k8s.NetRate
+	err   error
+}
+
+// promCmd consulta tasas de red (demo: sintéticas).
+func promCmd(url string, demo bool) tea.Cmd {
+	return func() tea.Msg {
+		if demo {
+			return promMsg{rates: k8s.DemoNetRates()}
+		}
+		if url == "" {
+			return promMsg{}
+		}
+		rates, err := k8s.PodNetRates(url)
+		return promMsg{rates: rates, err: err}
+	}
+}
+
+// SetPromURL configura el Prometheus para tasas de red.
+func (m *Model) SetPromURL(u string) {
+	m.promURL = u
 }
 
 // podCmd trae el objeto completo de un pod para el explorador.
@@ -460,6 +491,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.firstLoad = false
 			m.lastRefresh = time.Now()
 			m.fetchErr = msg.err
+		}
+		return m, nil
+
+	case promMsg:
+		m.promErr = msg.err
+		if msg.err == nil && msg.rates != nil {
+			m.promNet = msg.rates
 		}
 		return m, nil
 

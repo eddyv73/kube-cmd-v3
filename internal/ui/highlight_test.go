@@ -40,14 +40,14 @@ func TestHighlightPodRowSingleLine(t *testing.T) {
 	if len(pods) == 0 {
 		t.Fatal("debería haber pods a la derecha")
 	}
-	row := m.renderPodRow(pods[0], 30, false)
-	for _, want := range []string{pods[0].ready, "%"} {
+	row := m.renderPodRow(pods[0], 30, false, podNetCell{show: true, ok: true, rx: 12800, tx: 4200})
+	for _, want := range []string{pods[0].ready, "%", "↓13K ↑4.2K"} {
 		if !strings.Contains(row, want) {
 			t.Errorf("la fila debería contener %q: %q", want, row)
 		}
 	}
-	head := podRowHeader(30, false)
-	for _, want := range []string{"POD", "READY", "AGE", "CPU", "MEM", "%"} {
+	head := podRowHeader(30, false, true)
+	for _, want := range []string{"POD", "READY", "AGE", "CPU", "MEM", "%", "NET"} {
 		if !strings.Contains(head, want) {
 			t.Errorf("el encabezado debería contener %q: %q", want, head)
 		}

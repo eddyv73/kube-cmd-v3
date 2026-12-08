@@ -16,7 +16,8 @@ A beautiful terminal interface for working with Kubernetes, written in Go with
 - **Drill-down**: click a namespace → deployments as cards →
   deployment pod list → explorer, logs or describe.
 - **Single-line pods**: identity + CPU/MEM usage and % in one row, with an
-  animated sparkline when it fits.
+  animated sparkline when it fits, plus a NET column (↓/↑ bytes/s) when
+  Prometheus is configured.
 - **Dead pods in red**: failed rows are shaded to spot them instantly.
 - **Containers blade**: inside the pod, % per container with
   bars, animated sparkline and direct logs for each one.
@@ -55,10 +56,14 @@ A beautiful terminal interface for working with Kubernetes, written in Go with
 ```bash
 go run .            # connect to your cluster
 go run . --demo     # explore the UI with sample data
+go run . --prom http://prometheus:9090   # + pod network rates
 
 go build -o kube-cmd-v3 .   # build the binary
 ./kube-cmd-v3
 ```
+
+`--prom` (or `PROMETHEUS_URL` env) points at Prometheus for the NET column
+(`rate(container_network_*_bytes_total[2m])`, summed per pod).
 
 ## Keys
 

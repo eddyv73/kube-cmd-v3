@@ -724,17 +724,28 @@ const (
 	podWAge   = 4 // "AGE"
 	podWUse   = 7
 	podWPct   = 4
-	podWSpark = 7 // espacio + 6 bloques
+	podWNet   = 11 // "↓999M ↑999M"
+	podWSpark = 7  // espacio + 6 bloques
 )
 
 // podTailWidth calcula el ancho visible de la parte fija de la fila.
-func podTailWidth(showSpark bool) int {
+func podTailWidth(showSpark, showNet bool) int {
 	w := 2 + podWReady + 2 + podWRest + 2 + podWAge + 2 +
 		podWUse + 1 + podWPct + 2 + podWUse + 1 + podWPct
+	if showNet {
+		w += 2 + podWNet
+	}
 	if showSpark {
 		w += podWSpark
 	}
 	return w
+}
+
+// podNetCell es la celda NET de una fila (tasas Prometheus).
+type podNetCell struct {
+	show   bool
+	ok     bool
+	rx, tx float64
 }
 
 // fit recorta un valor a su ancho de columna.
@@ -742,8 +753,16 @@ func fit(s string, w int) string {
 	return ansi.Truncate(s, w, "")
 }
 
+// compactNet formatea "↓rx ↑tx" o — sin datos.
+func compactNet(ok bool, rx, tx float64) string {
+	if !ok {
+		return "—"
+	}
+	return "↓" + k8s.FormatRate(rx) + " ↑" + k8s.FormatRate(tx)
+}
+
 // renderPodRow dibuja un pod en una sola línea con columnas alineadas.
-func (m Model) renderPodRow(p dashPod, nameW int, showSpark bool) string {
+func (m Model) renderPodRow(p dashPod, nameW int, showSpark bool, net podNetCell) string {
 	spark := ""
 	if showSpark {
 		if hist := m.podHist[m.rightNS+"/"+p.name]; len(hist) > 0 {
@@ -752,27 +771,35 @@ func (m Model) renderPodRow(p dashPod, nameW int, showSpark bool) string {
 			spark = strings.Repeat(" ", podWSpark)
 		}
 	}
-	tail := fmt.Sprintf("  %-*s  ↻%-3s  %-*s  %*s %s  %*s %s%s",
+	netStr := ""
+	if net.show {
+		netStr = fmt.Sprintf("  %*s", podWNet, compactNet(net.ok, net.rx, net.tx))
+	}
+	tail := fmt.Sprintf("  %-*s  ↻%-3s  %-*s  %*s %s  %*s %s%s%s",
 		podWReady, fit(p.ready, podWReady),
 		fit(p.restarts, 3),
 		podWAge, fit(p.age, podWAge),
 		podWUse, fit(compactUse(p.cpu, p.cpuPct, true), podWUse), compactPct(p.cpuPct),
 		podWUse, fit(compactUse(p.mem, p.memPct, false), podWUse), compactPct(p.memPct),
-		spark)
+		netStr, spark)
 	return fmt.Sprintf("%s %-*s%s", statusIcon(p.status), nameW, ansi.Truncate(p.name, nameW, "…"), tail)
 }
 
 // podRowHeader dibuja el encabezado de columnas del blade PODS.
-func podRowHeader(nameW int, showSpark bool) string {
+func podRowHeader(nameW int, showSpark, showNet bool) string {
+	netH := ""
+	if showNet {
+		netH = fmt.Sprintf("  %*s", podWNet, "NET ↓↑")
+	}
 	sparkH := ""
 	if showSpark {
 		sparkH = fmt.Sprintf("  %-*s", podWSpark-2, "TREND")
 	}
-	h := fmt.Sprintf("  %-*s  %-*s  ↻%-3s  %-*s  %*s %*s  %*s %*s%s",
+	h := fmt.Sprintf("  %-*s  %-*s  ↻%-3s  %-*s  %*s %*s  %*s %*s%s%s",
 		nameW, "POD", podWReady, "READY", "",
 		podWAge, "AGE",
 		podWUse, "CPU", podWPct, "%", podWUse, "MEM", podWPct, "%",
-		sparkH)
+		netH, sparkH)
 	return styleMuted.Render(h)
 }
 
@@ -907,12 +934,16 @@ func (m Model) renderRightPods(width, height int) string {
 		inner = 10
 	}
 	showSpark := inner >= 90
-	nameW := inner - 2 - podTailWidth(showSpark)
+	showNet := m.demo || m.promURL != ""
+	nameW := inner - 2 - podTailWidth(showSpark, showNet)
 	if nameW < 8 {
 		nameW = 8
 	}
 	title := styleSideTitle.Render(fmt.Sprintf("PODS · %s · %d", m.rightNS, len(pods)))
-	lines := []string{title, ansi.Truncate(podRowHeader(nameW, showSpark), inner, "")}
+	if m.promErr != nil {
+		title += " " + styleError.Render("PROM ✖")
+	}
+	lines := []string{title, ansi.Truncate(podRowHeader(nameW, showSpark, showNet), inner, "")}
 	if len(pods) == 0 {
 		lines = append(lines, styleMuted.Render("(no pods in this namespace)"))
 	}
@@ -922,7 +953,11 @@ func (m Model) renderRightPods(width, height int) string {
 	}
 	for i := offset; i < end; i++ {
 		p := pods[i]
-		row := ansi.Truncate(m.renderPodRow(p, nameW, showSpark), inner, "")
+		cell := podNetCell{show: showNet}
+		if rate, ok := m.promNet[m.rightNS+"/"+p.name]; ok {
+			cell.ok, cell.rx, cell.tx = true, rate.Rx, rate.Tx
+		}
+		row := ansi.Truncate(m.renderPodRow(p, nameW, showSpark, cell), inner, "")
 		if i == m.rightCursor {
 			row = highlightRow(row, inner, m.focus == focusNodes)
 		} else if isDeadPod(p.status) {

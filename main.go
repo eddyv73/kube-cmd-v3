@@ -14,6 +14,7 @@ import (
 
 func main() {
 	demo := flag.Bool("demo", false, "start in demo mode with sample data (no cluster)")
+	prom := flag.String("prom", "", "Prometheus base URL for pod network rates (or PROMETHEUS_URL)")
 	flag.Parse()
 
 	var client *k8s.Client
@@ -23,6 +24,11 @@ func main() {
 	}
 
 	m := ui.New(client, err, *demo)
+	promURL := *prom
+	if promURL == "" {
+		promURL = os.Getenv("PROMETHEUS_URL")
+	}
+	m.SetPromURL(promURL)
 	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, runErr := p.Run(); runErr != nil {
 		fmt.Println("Error:", runErr)

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -9,6 +10,8 @@ import (
 
 	"kube-cmd-v3/internal/k8s"
 )
+
+var errTestProm = errors.New("prom caído")
 
 func resizeModel(t *testing.T, m Model, w, h int) Model {
 	t.Helper()
@@ -104,5 +107,32 @@ func TestRightPodsMouseOneLine(t *testing.T) {
 	m = update(m, pm)
 	if m.podExp == nil {
 		t.Fatal("debería abrirse el explorador del pod")
+	}
+}
+
+func TestPromRatesFlow(t *testing.T) {
+	m := panelWithUsage(t)
+	m = update(m, promMsg{rates: k8s.DemoNetRates()})
+	if len(m.promNet) == 0 {
+		t.Fatal("promMsg debería guardar tasas")
+	}
+	m = update(m, keyMsg("enter"))
+	view := m.View()
+	if !strings.Contains(view, "NET") {
+		t.Error("el blade debería mostrar la columna NET")
+	}
+	if !strings.Contains(view, "↓13K ↑4.2K") {
+		t.Error("la fila api-gateway debería mostrar ↓13K ↑4.2K")
+	}
+	// Error: conserva tasas y marca PROM ✖.
+	m = update(m, promMsg{err: errTestProm})
+	if m.promErr == nil {
+		t.Fatal("debería guardarse promErr")
+	}
+	if len(m.promNet) == 0 {
+		t.Error("el error no debería borrar las tasas previas")
+	}
+	if !strings.Contains(m.View(), "PROM ✖") {
+		t.Error("el título debería marcar PROM ✖")
 	}
 }

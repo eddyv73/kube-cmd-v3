@@ -404,6 +404,17 @@ func DemoPanelUsage() map[string]PodUse {
 	}
 }
 
+// DemoNetRates devuelve bytes/s de ejemplo por pod ("ns/pod").
+func DemoNetRates() map[string]NetRate {
+	return map[string]NetRate{
+		"default/api-gateway-7d4f9c8b-2xk4m": {Rx: 12800, Tx: 4200},
+		"default/api-gateway-7d4f9c8b-9pq2z": {Rx: 9600, Tx: 3800},
+		"default/worker-cola-5b6a1f2c-x7m9k": {Rx: 1200, Tx: 300},
+		"default/frontend-9c2e4a1b-4tr8w":    {Rx: 45200, Tx: 12800},
+		"infra/cache-redis-6a9b3d4e-m5n8q":   {Rx: 82000, Tx: 81000},
+	}
+}
+
 // DemoNetFor devuelve la topología de red de ejemplo.
 func DemoNetFor(ns string) NetDoc {
 	switch ns {
