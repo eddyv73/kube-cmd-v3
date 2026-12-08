@@ -185,6 +185,14 @@ func (m Model) renderStatus() string {
 		badge += " (" + itoa(n) + ")"
 		left = styleHelpKey.Render("🔍 "+badge) + "  " + left
 	}
+	if m.view == viewTable && (m.tabFiltering || m.tabFilter != "") {
+		badge := "filter: " + m.tabFilter
+		if m.tabFiltering {
+			badge += "▊"
+		}
+		badge += " (" + itoa(len(m.tables[m.tab].Rows())) + ")"
+		left = styleHelpKey.Render("🔍 "+badge) + "  " + left
+	}
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(hint) - 8
 	if gap < 2 {
 		gap = 2
@@ -358,6 +366,7 @@ func (m Model) renderHelp() string {
 			{"/", "filter"},
 			{"r", "refresh"},
 			{"🖱", "click/wheel"},
+			{"shift+click", "back"},
 			{"q", "quit"},
 		})
 	}
@@ -368,6 +377,7 @@ func (m Model) renderHelp() string {
 		{"l", "logs"},
 		{"D", "describe"},
 		{"x", "menu"},
+		{"/", "filter"},
 	}
 	if m.tab == tabDeployments {
 		keys = append(keys,

@@ -53,13 +53,6 @@ func (c *Client) RolloutRestart(namespace, deploy string) error {
 	return err
 }
 
-// DeleteDeployment elimina un deployment.
-func (c *Client) DeleteDeployment(namespace, deploy string) error {
-	ctx, cancel := ctxWithTimeout()
-	defer cancel()
-	return c.set.AppsV1().Deployments(namespace).Delete(ctx, deploy, metav1.DeleteOptions{})
-}
-
 // ScaleDeployment fija el número de réplicas de un deployment.
 func (c *Client) ScaleDeployment(namespace, deploy string, replicas int32) error {
 	if replicas < 0 {

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"kube-cmd-v3/internal/k8s"
 )
 
 func typeText(t *testing.T, m Model, s string) Model {
@@ -105,5 +107,62 @@ func TestPreviewPods(t *testing.T) {
 	}
 	if got := previewPods(nil); len(got) != 0 {
 		t.Errorf("vacío: %+v", got)
+	}
+}
+
+func TestTableFilterByName(t *testing.T) {
+	m := sizedModel(New(nil, nil, true))
+	m = update(m, keyMsg("t"))
+	rows := toRows(k8s.DemoRows(k8s.KindPods), k8s.KindPods)
+	m = update(m, dataMsg{tab: tabPods, rows: rows})
+	full := len(m.tables[tabPods].Rows())
+	if full == 0 {
+		t.Fatal("debería haber filas")
+	}
+	m = update(m, keyMsg("/"))
+	m = typeText(t, m, "FRONTEND")
+	got := m.tables[tabPods].Rows()
+	if len(got) != 1 {
+		t.Fatalf("filtrar frontend debería dejar 1 fila, hay %d", len(got))
+	}
+	if !strings.Contains(m.View(), "filter: FRONTEND▊ (1)") {
+		t.Error("la barra debería mostrar el filtro con conteo")
+	}
+	// Enter termina de escribir; el filtro sigue aplicado.
+	m = update(m, keyMsg("enter"))
+	if m.tabFiltering {
+		t.Fatal("enter debería terminar la escritura")
+	}
+	if len(m.tables[tabPods].Rows()) != 1 {
+		t.Fatal("el filtro debería seguir aplicado")
+	}
+	// Refrescos nuevos respetan el filtro.
+	m = update(m, dataMsg{tab: tabPods, rows: rows})
+	if len(m.tables[tabPods].Rows()) != 1 {
+		t.Fatal("los datos nuevos deberían llegar filtrados")
+	}
+	// Esc limpia y restaura todo.
+	m = update(m, keyMsg("esc"))
+	if m.tabFilter != "" {
+		t.Fatal("esc debería limpiar el filtro")
+	}
+	if len(m.tables[tabPods].Rows()) != full {
+		t.Fatalf("deberían restaurarse %d filas", full)
+	}
+}
+
+func TestTableFilterBackspace(t *testing.T) {
+	m := sizedModel(New(nil, nil, true))
+	m = update(m, keyMsg("t"))
+	rows := toRows(k8s.DemoRows(k8s.KindPods), k8s.KindPods)
+	m = update(m, dataMsg{tab: tabPods, rows: rows})
+	m = update(m, keyMsg("/"))
+	m = typeText(t, m, "apix")
+	m = update(m, tea.KeyMsg{Type: tea.KeyBackspace})
+	if m.tabFilter != "api" {
+		t.Fatalf("backspace debería dejar api, tengo %q", m.tabFilter)
+	}
+	if len(m.tables[tabPods].Rows()) == 0 {
+		t.Error("api debería coincidir con pods demo")
 	}
 }

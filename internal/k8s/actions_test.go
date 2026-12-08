@@ -80,16 +80,6 @@ func TestRolloutRestart(t *testing.T) {
 	}
 }
 
-func TestDeleteDeployment(t *testing.T) {
-	c := fakeControllerClient()
-	if err := c.DeleteDeployment("default", "api"); err != nil {
-		t.Fatalf("delete: %v", err)
-	}
-	if _, err := c.set.AppsV1().Deployments("default").Get(ctxTodo(), "api", metav1.GetOptions{}); err == nil {
-		t.Error("el deployment debería haber desaparecido")
-	}
-}
-
 func fakeScaleClient() *Client {
 	replicas := int32(2)
 	deploy := &appsv1.Deployment{

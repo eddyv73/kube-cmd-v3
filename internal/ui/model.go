@@ -131,6 +131,9 @@ type Model struct {
 	podHist      map[string][]float64
 	filter       string
 	filtering    bool
+	tabFilter    string
+	tabFiltering bool
+	tabFullRows  map[tabID][]table.Row
 
 	detail      *detailView
 	podExp      *podExplorer
@@ -445,7 +448,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case dataMsg:
 		t := m.tables[msg.tab]
 		if msg.err == nil {
-			t.SetRows(msg.rows)
+			if m.tabFullRows == nil {
+				m.tabFullRows = map[tabID][]table.Row{}
+			}
+			m.tabFullRows[msg.tab] = msg.rows
+			t.SetRows(filterTableRows(msg.rows, m.tabFilter))
 		}
 		m.tables[msg.tab] = t
 		if msg.tab == m.tab {
@@ -848,6 +855,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.handlePanelKey(msg)
 	}
 
+	if m.tabFiltering {
+		return m.handleTableFilterInput(msg)
+	}
+
 	switch key {
 	case "tab":
 		return m.switchTab((m.tab + 1) % tabCount)
@@ -902,7 +913,14 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, deploySpecCmd(ns, name, m.demo, m.client)
 		}
 		return m, nil
+	case "/":
+		m.tabFiltering = true
+		return m, nil
 	case "esc":
+		if m.tabFilter != "" {
+			m.tabFilter = ""
+			m.applyTabFilter()
+		}
 		return m, nil
 	}
 
@@ -1259,6 +1277,58 @@ func (m Model) handleFilterInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.clampRightCursor()
 	m.clampContCursor()
 	return m, nil
+}
+
+// handleTableFilterInput captura texto para el filtro de tablas.
+func (m Model) handleTableFilterInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEsc, tea.KeyEnter:
+		m.tabFiltering = false
+		return m, nil
+	case tea.KeyBackspace:
+		if m.tabFilter != "" {
+			r := []rune(m.tabFilter)
+			m.tabFilter = string(r[:len(r)-1])
+		}
+	case tea.KeyRunes:
+		m.tabFilter += string(msg.Runes)
+	case tea.KeySpace:
+		m.tabFilter += " "
+	default:
+		return m, nil
+	}
+	m.applyTabFilter()
+	return m, nil
+}
+
+// filterTableRows filtra filas por subcadena (todas las celdas).
+func filterTableRows(rows []table.Row, q string) []table.Row {
+	if q == "" {
+		return rows
+	}
+	q = strings.ToLower(q)
+	out := []table.Row{}
+	for _, r := range rows {
+		for _, c := range r {
+			if strings.Contains(strings.ToLower(c), q) {
+				out = append(out, r)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// applyTabFilter reaplica el filtro sobre las filas completas de la pestaña.
+func (m *Model) applyTabFilter() {
+	full, ok := m.tabFullRows[m.tab]
+	if !ok {
+		return
+	}
+	t := m.tables[m.tab]
+	t.SetRows(filterTableRows(full, m.tabFilter))
+	t.GotoTop()
+	m.tables[m.tab] = t
 }
 
 // handlePanelKey procesa teclas en la vista de panel.

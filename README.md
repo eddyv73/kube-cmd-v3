@@ -162,6 +162,7 @@ Tables:
 | `l`       | Logs (pods and deploys)   |
 | `D`       | Fancy describe (pods)     |
 | `x`       | Context menu              |
+| `/`       | Filter rows               |
 | `+`/`-`   | Scale deploy (tab 2)      |
 | `R`       | Rollout deploy (tab 2)    |
 | `i`       | Image deploy (tab 2)      |
