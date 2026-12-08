@@ -26,8 +26,8 @@ A beautiful terminal interface for working with Kubernetes, written in Go with
   variables, volumes and events.
 - **Animated flow** with `f`: service → deploy → pods with walking arrows
   and replica bars.
-- **Network map** with `N`: deploy → service → pods with IPs, animated
-  packets and alerts for services without endpoints.
+- **Network map** with `N`: deploy → LB → service → pods with IPs,
+  animated packets and alerts for services without endpoints.
 - **Animations**: pulsing LIVE dot, glow on the selected card,
   `◷ Xs ago` counters and a live clock.
 - **Pod explorer** with `↵`: containers, variables, volumes and events;

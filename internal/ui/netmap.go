@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"kube-cmd-v3/internal/k8s"
 )
@@ -56,36 +57,71 @@ func netPacket(tick, width int) string {
 
 const netRowH = 6 // tarjeta 3+borde+margen, igual en las 3 columnas
 
-// netGeom describe la geometría de la vista de red.
+// netGeom describe la geometría de la vista de red (4 columnas).
 type netGeom struct {
-	leftW, midW, gapW int
-	midX0             int
-	cardsY0           int
-	maxRows           int
-	midOffset         int
+	leftW, lbW, midW, gapW int
+	lbX0                   int
+	midX0                  int
+	cardsY0                int
+	maxRows                int
+	lbOffset               int
+	midOffset              int
+}
+
+// windowAround centra una ventana de maxRows sobre selIdx.
+func windowAround(n, selIdx, maxRows int) int {
+	if n <= maxRows || selIdx < 0 {
+		return 0
+	}
+	offset := selIdx - maxRows/2
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > n-maxRows {
+		offset = n - maxRows
+	}
+	return offset
 }
 
 func (m Model) netGeometry() netGeom {
-	leftW, midW, gapW := 28, 30, 10
+	leftW, lbW, midW, gapW := 24, 22, 24, 7
+	if m.width-6 < 120 {
+		leftW, lbW, midW, gapW = 20, 18, 20, 6
+	}
 	cardsY0 := 7
 	maxRows := (m.height - 13) / netRowH
 	if maxRows < 1 {
 		maxRows = 1
 	}
-	offset := 0
-	if m.net != nil && len(m.net.doc.Services) > maxRows {
-		offset = m.net.cursor - maxRows/2
-		if offset < 0 {
-			offset = 0
+	lbOffset, midOffset := 0, 0
+	if m.net != nil {
+		lb, rest := k8s.SplitLB(m.net.doc)
+		sel := ""
+		if m.net.cursor >= 0 && m.net.cursor < len(m.net.doc.Services) {
+			sel = m.net.doc.Services[m.net.cursor].Name
 		}
-		if offset > len(m.net.doc.Services)-maxRows {
-			offset = len(m.net.doc.Services) - maxRows
+		lbIdx, restIdx := -1, -1
+		for i, s := range lb {
+			if s.Name == sel {
+				lbIdx = i
+			}
 		}
+		for i, s := range rest {
+			if s.Name == sel {
+				restIdx = i
+			}
+		}
+		lbOffset = windowAround(len(lb), lbIdx, maxRows)
+		midOffset = windowAround(len(rest), restIdx, maxRows)
 	}
 	return netGeom{
-		leftW: leftW, midW: midW, gapW: gapW,
-		midX0:   2 + leftW + 2 + gapW + 2,
-		cardsY0: cardsY0, maxRows: maxRows, midOffset: offset,
+		leftW: leftW, lbW: lbW, midW: midW, gapW: gapW,
+		lbX0:      2 + leftW + 2 + gapW + 2,
+		midX0:     2 + leftW + 2 + gapW + 2 + lbW + 2 + gapW + 2,
+		cardsY0:   cardsY0,
+		maxRows:   maxRows,
+		lbOffset:  lbOffset,
+		midOffset: midOffset,
 	}
 }
 
@@ -111,7 +147,7 @@ func (m Model) renderNet() string {
 	title := styleDetailTitle.Render(fmt.Sprintf(" ◉ NET · %s ", nv.ns))
 	head := lipgloss.JoinVertical(lipgloss.Left,
 		m.renderHeader(), "", title,
-		styleMuted.Render("  deploy → service → pods"),
+		styleMuted.Render("  deploy → LB → service → pods"),
 		"",
 	)
 	doc := nv.doc
@@ -152,9 +188,9 @@ func (m Model) renderNet() string {
 	}
 
 	H := 1 + g.maxRows*netRowH
-	rightW := fw - g.leftW - g.midW - g.gapW*2 - 8
-	if rightW < 20 {
-		rightW = 20
+	rightW := fw - g.leftW - g.lbW - g.midW - g.gapW*3 - 12
+	if rightW < 14 {
+		rightW = 14
 	}
 
 	depTitle := fmt.Sprintf("DEPLOYS · %d", len(doc.Deploys))
@@ -177,13 +213,46 @@ func (m Model) renderNet() string {
 			fmt.Sprintf("%d pods", len(d.Pods)), g.leftW, border))
 	}
 
-	center := []string{styleSideTitle.Render(fmt.Sprintf("SERVICES · %d", len(doc.Services)))}
+	lb, rest := k8s.SplitLB(doc)
+
+	lbTitle := fmt.Sprintf("LB · %d", len(lb))
+	lbEnd := g.lbOffset + g.maxRows
+	if lbEnd > len(lb) {
+		lbEnd = len(lb)
+	}
+	if len(lb) > g.maxRows {
+		lbTitle += fmt.Sprintf(" (+%d)", len(lb)-g.maxRows)
+	}
+	lbCol := []string{styleSideTitle.Render(lbTitle)}
+	if len(lb) == 0 {
+		lbCol = append(lbCol, styleMuted.Render("(no LB)"))
+	}
+	lbRowOfSel := -1
+	for i := g.lbOffset; i < lbEnd; i++ {
+		svc := lb[i]
+		l3 := fmt.Sprintf("%d pods", len(svc.Pods))
+		if !svc.HasPods {
+			l3 = "⚠ no endpoints"
+		}
+		border := muted
+		if svc.Name == sel {
+			border = logoCycle[m.frame%len(logoCycle)]
+			lbRowOfSel = i - g.lbOffset
+		}
+		lbCol = append(lbCol, netCard("🌐 "+svc.Name,
+			strings.Join(svc.Ports, ","), l3, g.lbW, border))
+	}
+
+	center := []string{styleSideTitle.Render(fmt.Sprintf("SERVICES · %d", len(rest)))}
 	end := g.midOffset + g.maxRows
-	if end > len(doc.Services) {
-		end = len(doc.Services)
+	if end > len(rest) {
+		end = len(rest)
+	}
+	if len(rest) > g.maxRows {
+		center[0] = styleSideTitle.Render(fmt.Sprintf("SERVICES · %d (+%d)", len(rest), len(rest)-g.maxRows))
 	}
 	for i := g.midOffset; i < end; i++ {
-		svc := doc.Services[i]
+		svc := rest[i]
 		l3 := fmt.Sprintf("%d pods", len(svc.Pods))
 		if !svc.HasPods {
 			l3 = "⚠ no endpoints"
@@ -192,11 +261,7 @@ func (m Model) renderNet() string {
 		if svc.Name == sel {
 			border = logoCycle[m.frame%len(logoCycle)]
 		}
-		icon := "◉ "
-		if svc.Kind == "LB" {
-			icon = "🌐 "
-		}
-		center = append(center, netCard(icon+svc.Name,
+		center = append(center, netCard("◉ "+svc.Name,
 			svc.Kind+" · "+strings.Join(svc.Ports, ","), l3, g.midW, border))
 	}
 
@@ -226,6 +291,10 @@ func (m Model) renderNet() string {
 			gap1Active[i] = true
 		}
 	}
+	gapRouteActive := make([]bool, g.maxRows)
+	if lbRowOfSel >= 0 && lbRowOfSel < g.maxRows {
+		gapRouteActive[lbRowOfSel] = true
+	}
 	gap2Active := make([]bool, g.maxRows)
 	for i := range pods {
 		if i < g.maxRows {
@@ -233,13 +302,15 @@ func (m Model) renderNet() string {
 		}
 	}
 	leftLines := fixedBlock(left, g.leftW, H)
+	lbLines := fixedBlock(lbCol, g.lbW, H)
 	midLines := fixedBlock(center, g.midW, H)
 	rightLines := fixedBlock(right, rightW, H)
-	gap1 := gapLines("rutas", gap1Active, nv.tick, g.gapW, H)
-	gap2 := gapLines("endpoints", gap2Active, nv.tick+3, g.gapW, H)
+	gap1 := gapLines("routes", gap1Active, nv.tick, g.gapW, H)
+	gapRoute := gapLines("route", gapRouteActive, nv.tick+2, g.gapW, H)
+	gap2 := gapLines("endpts", gap2Active, nv.tick+3, g.gapW, H)
 	rows := make([]string, H)
 	for i := 0; i < H; i++ {
-		rows[i] = leftLines[i] + "  " + gap1[i] + "  " + midLines[i] + "  " + gap2[i] + "  " + rightLines[i]
+		rows[i] = leftLines[i] + "  " + gap1[i] + "  " + lbLines[i] + "  " + gapRoute[i] + "  " + midLines[i] + "  " + gap2[i] + "  " + rightLines[i]
 	}
 	body := strings.Join(rows, "\n")
 	return lipgloss.JoinVertical(lipgloss.Left, head, body, "", m.renderStatus(), m.renderHelp())
@@ -269,6 +340,9 @@ func fixedBlock(lines []string, width, height int) []string {
 // gapLines dibuja la etiqueta y un paquete por fila activa.
 func gapLines(label string, active []bool, tick, gapW, H int) []string {
 	out := make([]string, H)
+	if lipgloss.Width(label) > gapW {
+		label = ansi.Truncate(label, gapW, "")
+	}
 	lw := lipgloss.Width(label)
 	pad := 0
 	if lw < gapW {

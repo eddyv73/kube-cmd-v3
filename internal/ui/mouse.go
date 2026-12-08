@@ -3,6 +3,8 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"kube-cmd-v3/internal/k8s"
 )
 
 // tabLabel devuelve la etiqueta de una pestaña (compartida por render y mouse).
@@ -297,10 +299,26 @@ func (m Model) clickNet(x, y int) (tea.Model, tea.Cmd) {
 	if y < g.cardsY0 {
 		return m, nil
 	}
+	lb, rest := k8s.SplitLB(m.net.doc)
+	if x >= g.lbX0 && x < g.lbX0+g.lbW {
+		idx := g.lbOffset + (y-g.cardsY0)/netRowH
+		if idx < 0 || idx >= len(lb) {
+			return m, nil
+		}
+		return m.selectNetSvc(k8s.SvcIndex(m.net.doc, lb[idx].Name))
+	}
 	if x < g.midX0 || x >= g.midX0+g.midW {
 		return m, nil
 	}
 	idx := g.midOffset + (y-g.cardsY0)/netRowH
+	if idx < 0 || idx >= len(rest) {
+		return m, nil
+	}
+	return m.selectNetSvc(k8s.SvcIndex(m.net.doc, rest[idx].Name))
+}
+
+// selectNetSvc selecciona un servicio (segundo clic abre el describe).
+func (m Model) selectNetSvc(idx int) (tea.Model, tea.Cmd) {
 	if idx < 0 || idx >= len(m.net.doc.Services) {
 		return m, nil
 	}

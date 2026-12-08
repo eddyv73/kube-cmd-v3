@@ -136,6 +136,28 @@ func (c *Client) NetDataFor(namespace string) (NetDoc, error) {
 	return NetForNamespace(dl.Items, sl.Items, el.Items, pl.Items), nil
 }
 
+// SplitLB separa servicios LoadBalancer del resto (orden estable).
+func SplitLB(doc NetDoc) (lb, rest []NetService) {
+	for _, s := range doc.Services {
+		if s.Kind == "LB" {
+			lb = append(lb, s)
+		} else {
+			rest = append(rest, s)
+		}
+	}
+	return lb, rest
+}
+
+// SvcIndex devuelve el índice de un servicio en el documento (-1 si no está).
+func SvcIndex(doc NetDoc, name string) int {
+	for i, s := range doc.Services {
+		if s.Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
 // NetSvcPods devuelve los pods (con IP y estado) de un servicio.
 func NetSvcPods(doc NetDoc, svc string) []NetPod {
 	var names []string

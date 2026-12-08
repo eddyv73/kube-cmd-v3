@@ -81,3 +81,20 @@ func TestNetForNamespace(t *testing.T) {
 		t.Errorf("demo default mal: %+v", doc)
 	}
 }
+
+func TestSplitLB(t *testing.T) {
+	doc := DemoNetFor("default")
+	lb, rest := SplitLB(doc)
+	if len(lb) != 1 || lb[0].Name != "frontend" {
+		t.Errorf("LB mal: %+v", lb)
+	}
+	if len(rest) != 2 || rest[0].Name != "api-gateway" || rest[1].Name != "cola" {
+		t.Errorf("resto mal: %+v", rest)
+	}
+	if SvcIndex(doc, "cola") != 2 || SvcIndex(doc, "frontend") != 1 {
+		t.Error("índices mal")
+	}
+	if SvcIndex(doc, "otro") != -1 {
+		t.Error("inexistente debería dar -1")
+	}
+}

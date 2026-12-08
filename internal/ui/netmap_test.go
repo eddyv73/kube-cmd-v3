@@ -78,10 +78,10 @@ func TestNetSelectAndDescribe(t *testing.T) {
 func TestNetMouse(t *testing.T) {
 	m := openNetDemo(t)
 	g := m.netGeometry()
-	// Clic en el segundo servicio → selecciona.
+	// Clic en la segunda fila de SERVICES (cola) → selecciona índice 2.
 	m = update(m, click(g.midX0+2, g.cardsY0+netRowH))
-	if m.net.cursor != 1 {
-		t.Fatalf("clic debería seleccionar servicio 1, cursor=%d", m.net.cursor)
+	if m.net.cursor != 2 {
+		t.Fatalf("clic debería seleccionar servicio 2, cursor=%d", m.net.cursor)
 	}
 	// Segundo clic → describe.
 	updated, cmd := m.Update(click(g.midX0+2, g.cardsY0+netRowH))
@@ -104,6 +104,29 @@ func TestNetMouse(t *testing.T) {
 	}
 }
 
+func TestNetLBColumn(t *testing.T) {
+	m := openNetDemo(t)
+	view := m.View()
+	for _, want := range []string{"LB · 1", "🌐 frontend", "SERVICES · 2", "route"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("la red debería contener %q", want)
+		}
+	}
+	// Clic en la columna LB → selecciona frontend (índice 1).
+	g := m.netGeometry()
+	m = update(m, click(g.lbX0+2, g.cardsY0))
+	if m.net.cursor != 1 {
+		t.Fatalf("clic en LB debería seleccionar servicio 1, cursor=%d", m.net.cursor)
+	}
+	// Sin LBs: placeholder.
+	m2 := panelWithNodes(t)
+	m2.net = &netView{ns: "infra"}
+	m2 = update(m2, netMsg{ns: "infra", doc: k8s.DemoNetFor("infra")})
+	if !strings.Contains(m2.View(), "(no LB)") {
+		t.Error("sin LBs debería mostrarse (no LB)")
+	}
+}
+
 func TestNetLayoutNoOverlap(t *testing.T) {
 	// Namespace sin deploys: el placeholder no debe pegarse a las etiquetas.
 	m := panelWithNodes(t)
@@ -113,7 +136,7 @@ func TestNetLayoutNoOverlap(t *testing.T) {
 	if !strings.Contains(view, "(no deploys)") {
 		t.Fatal("debería mostrarse el placeholder sin deploys")
 	}
-	if strings.Contains(view, ")rutas") || strings.Contains(view, ")endpoints") {
+	if strings.Contains(view, ")routes") || strings.Contains(view, ")endpts") {
 		t.Error("las etiquetas no deben pegarse al contenido")
 	}
 	for i, ln := range strings.Split(view, "\n") {
