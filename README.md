@@ -219,6 +219,6 @@ Tables:
 ## Ideas to continue
 
 - Delete stray resources with confirmation.
-- Search and filter by name.
 - Interactive exec inside pods.
-- Per-pod network and disk (via Prometheus).
+- Events/alerts blade and compare-pods view.
+- Per-pod disk usage (via Prometheus).
