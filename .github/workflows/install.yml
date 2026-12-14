@@ -1,0 +1,98 @@
+name: install
+
+# Installs kube-cmd the way a user does, on every new release and once a week,
+# and checks that upgrading, pinning a version and uninstalling work too.
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+  push:
+    branches: [main]
+    paths: [install.sh, .github/workflows/install.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    # only where the releases live, not in clones or forks without them
+    if: github.repository == 'eddyv73/kube-cmd-v3'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: latest release
+        id: rel
+        run: |
+          # before the first release there is nothing to install; the source
+          # job below still validates building from a checkout
+          if tag=$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null); then
+            echo "TAG=$tag" >>"$GITHUB_ENV"
+          else
+            echo "no releases yet; skipping the release install checks"
+            echo "skip=true" >>"$GITHUB_OUTPUT"
+          fi
+      - name: install (curl | sh)
+        if: steps.rel.outputs.skip != 'true'
+        run: |
+          # the real one-liner once the repository is public; the same script
+          # from this checkout while it is private
+          if [ "$(gh api "repos/$REPO" -q .visibility)" = public ]; then
+            curl -fsSL "https://raw.githubusercontent.com/$REPO/main/install.sh" | sh
+          else
+            sh -s <install.sh
+          fi
+      - name: check the installed binary
+        if: steps.rel.outputs.skip != 'true'
+        run: |
+          # right after a release GitHub can still point "latest" at the
+          # previous one for a little while; install again until it moves
+          for try in 1 2 3 4 5 6; do
+            ~/.local/bin/kube-cmd-v3 --version | grep -qF "$TAG" && break
+            [ "$try" = 6 ] && { ~/.local/bin/kube-cmd-v3 --version; exit 1; }
+            sleep 20
+            sh install.sh
+          done
+          ~/.local/bin/kube-cmd-v3 --version
+      - name: run it again (upgrade path)
+        if: steps.rel.outputs.skip != 'true'
+        run: sh install.sh && ~/.local/bin/kube-cmd-v3 --version | grep -qF "$TAG"
+      - name: pin a version
+        if: steps.rel.outputs.skip != 'true'
+        run: sh install.sh --version "$TAG" && ~/.local/bin/kube-cmd-v3 --version | grep -qF "$TAG"
+      - name: add to PATH
+        if: steps.rel.outputs.skip != 'true'
+        # a prefix that is surely not on the runner's PATH yet
+        run: |
+          export KUBECMD_PREFIX="$RUNNER_TEMP/kube-cmd"
+          SHELL=/bin/bash sh install.sh --add-to-path
+          cat ~/.bashrc ~/.bash_profile 2>/dev/null | grep -qF "$KUBECMD_PREFIX/bin"
+      - name: uninstall
+        if: steps.rel.outputs.skip != 'true'
+        run: sh install.sh --uninstall && test ! -e ~/.local/bin/kube-cmd-v3
+
+  source:
+    if: github.repository == 'eddyv73/kube-cmd-v3'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: install --source
+        run: ./install.sh --source
+      - name: check the built binary
+        run: ~/.local/bin/kube-cmd-v3 --version

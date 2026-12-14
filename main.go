@@ -12,10 +12,19 @@ import (
 	"kube-cmd-v3/internal/ui"
 )
 
+// Version se inyecta en el build de release (-X main.Version=vX.Y.Z).
+var Version = "dev"
+
 func main() {
 	demo := flag.Bool("demo", false, "start in demo mode with sample data (no cluster)")
 	prom := flag.String("prom", "", "Prometheus base URL for pod network rates (or PROMETHEUS_URL)")
+	version := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+
+	if *version {
+		fmt.Println("kube-cmd", Version)
+		return
+	}
 
 	var client *k8s.Client
 	var err error

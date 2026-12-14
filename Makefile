@@ -1,8 +1,16 @@
 # kube-cmd-v3 build targets (plain `go`, no sandbox paths here).
-.PHONY: build test cover vet fmt clean
+export GO111MODULE := on
+export CGO_ENABLED := 0
+
+VERSION ?= $(shell git describe --tags --always 2>/dev/null || echo dev)
+PREFIX ?= $(HOME)/.local
+LDFLAGS := -s -w -X main.Version=$(VERSION)
+TARGETS := darwin/arm64 darwin/amd64 linux/amd64 linux/arm64
+
+.PHONY: build test cover coverhtml vet fmt release install clean
 
 build:
-	go build -o kube-cmd-v3 .
+	go build -trimpath -ldflags "$(LDFLAGS)" -o kube-cmd-v3 .
 
 test:
 	go test -count=1 ./...
@@ -22,5 +30,18 @@ vet:
 fmt:
 	test -z "$$(gofmt -l .)"
 
+# Cross-compile the release binaries into dist/ (used by the release workflow).
+release:
+	@mkdir -p dist
+	@for t in $(TARGETS); do \
+		os=$${t%/*}; arch=$${t#*/}; \
+		echo "-> dist/kube-cmd-v3-$$os-$$arch"; \
+		GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/kube-cmd-v3-$$os-$$arch . || exit 1; \
+	done
+
+install: build
+	mkdir -p $(DESTDIR)$(PREFIX)/bin
+	install -m 0755 kube-cmd-v3 $(DESTDIR)$(PREFIX)/bin/kube-cmd-v3
+
 clean:
-	rm -f kube-cmd-v3 coverage.out coverage.html
+	rm -rf dist kube-cmd-v3 coverage.out coverage.html

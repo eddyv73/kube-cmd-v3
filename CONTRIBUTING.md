@@ -61,6 +61,21 @@ exercises.
 - Add a bullet to the `[Unreleased]` section of `CHANGELOG.md`.
 - Be kind in review discussions; we are all here to make a nice terminal tool.
 
+## Releases
+
+Releases are cut by tag; the workflow does the rest:
+
+1. Move the `[Unreleased]` CHANGELOG entries under a new `## [vX.Y.Z] - YYYY-MM-DD`
+   heading (leave a fresh empty `[Unreleased]` on top).
+2. Commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+3. `.github/workflows/release.yml` runs vet + tests with `-race`, cross-compiles the four
+   binaries (`make release`), publishes the GitHub release with that CHANGELOG section as
+   notes, and calls the install workflow to install the fresh release like a user would.
+
+Tags with a suffix (`v0.2.0-rc1`) publish as prerelease and are installed by name, not as
+"latest". `make release VERSION=vX.Y.Z` also works locally and leaves the binaries in
+`dist/` (gitignored).
+
 ## Reporting bugs
 
 Open an issue with: what you did (keys/clicks), what you expected, what happened, and your

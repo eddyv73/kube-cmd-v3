@@ -36,6 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI with gofmt, vet and tests with coverage; Makefile targets for build/test/cover/vet/fmt.
 - Open-source docs: bilingual README (English/Spanish), illustrated guide, banner and
   screenshots, MIT license.
+- Release pipeline: pushing a `vX.Y.Z` tag tests, cross-compiles darwin/linux ×
+  amd64/arm64 binaries with SHA256SUMS and publishes the GitHub release with the
+  CHANGELOG section as notes; release candidates publish as prerelease.
+- `install.sh`: `curl | sh` installer with checksum verification and `--version`,
+  `--source`, `--add-to-path`, `--uninstall` (`KUBECMD_PREFIX`, `KUBECMD_REPO`,
+  `GITHUB_TOKEN`).
+- Install-check workflow: installs the latest release on Linux/macOS (amd64 + arm64) on
+  every release and weekly, exercising upgrade, version pinning, PATH and uninstall.
+- `--version` flag; Makefile `release` and `install` targets; the Makefile forces
+  `GO111MODULE=on` and `CGO_ENABLED=0` so builds work in any environment.
 
 ### Fixed
 

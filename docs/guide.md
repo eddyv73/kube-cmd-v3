@@ -24,7 +24,10 @@ If you just want the overview, start at the [README](../README.md).
   **Prometheus** for the [NET column](#prometheus-net-column).
 
 ```bash
-# install
+# install (macOS/Linux, no Go needed; verifies checksums)
+curl -fsSL https://raw.githubusercontent.com/eddyv73/kube-cmd-v3/main/install.sh | sh
+
+# or with Go
 go install github.com/eddyv73/kube-cmd-v3@latest
 
 # or from source

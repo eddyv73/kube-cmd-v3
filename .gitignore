@@ -1,4 +1,5 @@
 kube-cmd-v3
+dist/
 
 coverage.out
 coverage.html

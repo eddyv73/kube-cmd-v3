@@ -5,6 +5,7 @@
 **A beautiful terminal interface for Kubernetes — live dashboards, logs and actions, without leaving your terminal.**
 
 [![CI](https://github.com/eddyv73/kube-cmd-v3/actions/workflows/ci.yml/badge.svg)](https://github.com/eddyv73/kube-cmd-v3/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/eddyv73/kube-cmd-v3?style=flat-square&color=F5A524)](https://github.com/eddyv73/kube-cmd-v3/releases/latest)
 [![Go version](https://img.shields.io/github/go-mod/go-version/eddyv73/kube-cmd-v3?style=flat-square&color=326CE5)](go.mod)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-7DA6FF?style=flat-square)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-17C964?style=flat-square)](LICENSE)
@@ -23,23 +24,36 @@ one keyboard-and-mouse driven screen. No cluster? Demo mode ships a full sample 
 
 ## Install
 
-Requires **Go 1.27+** and a cluster reachable through `~/.kube/config` (minikube, kind, k3d,
-Docker Desktop…) — or no cluster at all, thanks to [demo mode](docs/guide.md#demo-mode).
+macOS and Linux, amd64 and arm64. The installer verifies the binary against the release's
+SHA256SUMS and puts it in `~/.local/bin` — no Go needed. Run it again to upgrade.
 
 ```bash
-go install github.com/eddyv73/kube-cmd-v3@latest
+curl -fsSL https://raw.githubusercontent.com/eddyv73/kube-cmd-v3/main/install.sh | sh
 ```
+
+| Option / variable | What it does |
+|-------------------|--------------|
+| `--version vX.Y.Z` | install that release instead of the latest |
+| `--source` | build from source (this checkout or a fresh clone); needs git and Go 1.27+ |
+| `--add-to-path` | add the install folder to your shell profile if it is missing |
+| `--uninstall` | remove kube-cmd (your kubeconfig is kept) |
+| `KUBECMD_PREFIX` | install into `$KUBECMD_PREFIX/bin` (default: `~/.local`) |
+| `KUBECMD_REPO` | install from another GitHub repository |
+| `GITHUB_TOKEN` | token for a private repository (or log in with `gh auth login`) |
 
 ### Other ways
 
 | How | Command |
 |-----|---------|
+| Go | `go install github.com/eddyv73/kube-cmd-v3@latest` |
 | From source | `git clone https://github.com/eddyv73/kube-cmd-v3.git && cd kube-cmd-v3 && make build` |
-| Run without installing | `go run .` (add `--demo` for sample data) |
-| With pod network rates | `go run . --prom http://prometheus:9090` |
+| Binaries | [releases](https://github.com/eddyv73/kube-cmd-v3/releases/latest): `kube-cmd-v3-darwin-arm64`, `kube-cmd-v3-darwin-amd64`, `kube-cmd-v3-linux-amd64`, `kube-cmd-v3-linux-arm64` |
+| With pod network rates | `kube-cmd-v3 --prom http://prometheus:9090` |
 
-`make build` produces the `kube-cmd-v3` binary in the repo root. `make test`, `make cover`
-and `make vet` run the same gates as CI.
+Building from source requires **Go 1.27+**. To run, you need a cluster reachable through
+`~/.kube/config` (minikube, kind, k3d, Docker Desktop…) — or no cluster at all, thanks to
+[demo mode](docs/guide.md#demo-mode). `make test`, `make cover` and `make vet` run the same
+gates as CI; `make release VERSION=vX.Y.Z` cross-compiles the four binaries into `dist/`.
 
 ## Quick start
 
