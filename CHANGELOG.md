@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-14
+
 ### Added
 
 - Live DASH: sidebar tree of namespaces → pods, aggregate `● LIVE` line, nodes with
