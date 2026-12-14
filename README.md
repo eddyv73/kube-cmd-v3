@@ -1,228 +1,180 @@
+<div align="center">
+
 # ☸ kube-cmd
 
-A beautiful terminal interface for working with Kubernetes, written in Go with
-[Bubble Tea](https://github.com/charmbracelet/bubbletea).
+**A beautiful terminal interface for Kubernetes — live dashboards, logs and actions, without leaving your terminal.**
+
+[![CI](https://github.com/eddyv73/kube-cmd-v3/actions/workflows/ci.yml/badge.svg)](https://github.com/eddyv73/kube-cmd-v3/actions/workflows/ci.yml)
+[![Go version](https://img.shields.io/github/go-mod/go-version/eddyv73/kube-cmd-v3?style=flat-square&color=326CE5)](go.mod)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-7DA6FF?style=flat-square)](#install)
+[![License: MIT](https://img.shields.io/badge/license-MIT-17C964?style=flat-square)](LICENSE)
+
+[Install](#install) · [Features](#features) · [Tour](#tour) · [Keys](#keys) · [Guide](docs/guide.md) · [Español](README.es.md)
+
+</div>
+
+![kube-cmd live dash](docs/screenshots/dash.png)
+
+**kube-cmd** is a TUI for Kubernetes written in Go with [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+It feels like a desktop app: click to select and act, right-click for menus, and watch your
+cluster breathe — pulsing live dots, sparklines, animated traffic and `◷ Xs ago` counters.
+Namespaces, pods, containers, logs, describes, network maps and deployment actions, all in
+one keyboard-and-mouse driven screen. No cluster? Demo mode ships a full sample workload.
+
+## Install
+
+Requires **Go 1.27+** and a cluster reachable through `~/.kube/config` (minikube, kind, k3d,
+Docker Desktop…) — or no cluster at all, thanks to [demo mode](docs/guide.md#demo-mode).
+
+```bash
+go install github.com/eddyv73/kube-cmd-v3@latest
+```
+
+### Other ways
+
+| How | Command |
+|-----|---------|
+| From source | `git clone https://github.com/eddyv73/kube-cmd-v3.git && cd kube-cmd-v3 && make build` |
+| Run without installing | `go run .` (add `--demo` for sample data) |
+| With pod network rates | `go run . --prom http://prometheus:9090` |
+
+`make build` produces the `kube-cmd-v3` binary in the repo root. `make test`, `make cover`
+and `make vet` run the same gates as CI.
+
+## Quick start
+
+1. Install or build kube-cmd (above).
+2. Point your kubeconfig at a lab cluster — kube-cmd uses the current context, like `kubectl`.
+3. Run `kube-cmd-v3` (or `./kube-cmd-v3` from source). The live DASH loads immediately.
+4. No cluster handy? Run `kube-cmd-v3 --demo` and explore the whole UI with sample data.
+
+> kube-cmd is built for lab and dev clusters. Destructive actions (restart, rollout, scale,
+> image change) always ask for confirmation before touching anything.
 
 ## Features
 
-- **Live DASH** (main view): sidebar tree of namespaces → pods, a `● LIVE`
-  aggregate line, nodes with sparklines on the right and namespace cards below.
-- **Mouse**: click to select and act, wheel to scroll, right-click for the
-  pod menu (or go back).
-- **Context menu** with `x` or right-click: explorer, logs, describe,
-  restart pod or rollout (destructive ones ask `y`/`n`).
-- **Deployment actions**: `+`/`-` scales replicas, `R` rollout restart and
-  `i` changes the image (`container=image`) from cards or table.
-- **Drill-down**: click a namespace → deployments as cards →
-  deployment pod list → explorer, logs or describe.
-- **Single-line pods**: identity + CPU/MEM usage and % in one row, with an
-  animated sparkline when it fits, plus a NET column (↓/↑ bytes/s) when
-  Prometheus is configured.
-- **Dead pods in red**: failed rows are shaded to spot them instantly.
-- **Containers blade**: inside the pod, % per container with
-  bars, animated sparkline and direct logs for each one.
-- **TOP blade** with `T`: all pods ranked by CPU (or MEM with `s`),
-  with bars, explorer, logs and menu per row.
-- **Visible requests/limits**: usage/cap/request in pods and containers
-  (`CPU 110m/1 11% (req 100m)`).
-- **Fancy describe** with `D`: hero with status, containers,
-  variables, volumes and events.
-- **Animated flow** with `f`: service → deploy → pods with walking arrows
-  and replica bars.
-- **Network map** with `N`: deploy → LB → service → pods with IPs,
-  animated packets and alerts for services without endpoints.
-- **Animations**: pulsing LIVE dot, glow on the selected card,
-  `◷ Xs ago` counters and a live clock.
-- **Pod explorer** with `↵`: containers, variables, volumes and events;
-  from there `↵` opens configmaps and secrets with their values.
-- **Live logs** with `l`: pods and deployments (with follow, container
-  switch and pod cycling).
-- **Cluster tab** with `6`: version, nodes, CPU/mem/disk/pods capacity
-  and live usage bars (needs metrics-server).
-- **Classic tables** with `t`: Pods, Deployments, Services, Namespaces, Nodes and Cluster.
-- **Sectioned describes** with `↵`: summary, template, conditions,
-  endpoints, quotas, events, …
-- **Demo mode** with sample data to explore without a cluster.
-- Friendly screen when there is no connection, with a retry option.
+- 📊 **Live DASH** — sidebar tree of namespaces → pods, an aggregate `● LIVE` line, nodes
+  with CPU/MEM sparklines on the right and namespace cards below. Dead pods are shaded red
+  so failures jump out.
+- 🖱 **Mouse-first** — click to select and act, wheel to scroll, right-click (or ctrl+click)
+  for the pod menu, shift+click to go back. Everything also works from the keyboard.
+- 🔥 **TOP blade** — every pod ranked by CPU (or MEM with `s`), with usage bars, requests
+  and limits visible (`CPU 110m/1 11% (req 100m)`), and explorer/logs/menu one key away.
+- 📜 **Live logs** — follow/pause, scroll, switch containers, and cycle through the pods of
+  a deployment without leaving the viewer.
+- 🕸 **Network map & animated flow** — deploy → LB → service → pods with IPs, walking
+  packets and alerts for services without endpoints; plus a service → deploy → pods flow
+  view with replica bars.
+- 🔍 **Deep drill-down** — namespace cards → deployment pods → pod explorer → configmaps
+  and secrets with their values. Fancy describe (`D`) with a status hero, containers,
+  environment, volumes and events; sectioned describes (`↵`) for every resource kind.
+- ⚡ **Actions with guardrails** — scale replicas `+`/`-`, rollout restart `R`, change image
+  `i` (`container=image`), restart pods from the context menu. Destructive ones ask `y`/`n`.
+- 🎭 **Demo mode** — the entire UI with a realistic sample workload (including a
+  CrashLoopBackOff pod and a service with no endpoints), no cluster required. Without a
+  connection you get a friendly screen with a retry option.
 
-## Requirements
+Extras: single-line pods with animated sparklines, classic tables with filter (`t`), a
+cluster tab with capacity and live usage bars (`6`, needs metrics-server), and a NET column
+with per-pod ↓/↑ bytes/s when Prometheus is configured (`--prom` or `PROMETHEUS_URL`).
 
-- Go 1.24 or newer.
-- A cluster reachable via `~/.kube/config` (minikube, kind, k3d, Docker Desktop…).
-  Without a cluster you can use demo mode.
+## Tour
 
-> Project rule: only the local lab cluster is operated against.
+**TOP — every pod ranked by usage.** Bars, percentages, requests/limits; `s` flips CPU ↔ MEM.
 
-## Usage
+![TOP blade](docs/screenshots/top.png)
 
-```bash
-go run .            # connect to your cluster
-go run . --demo     # explore the UI with sample data
-go run . --prom http://prometheus:9090   # + pod network rates
+**Network map — deploy → LB → service → pods.** Animated packets, IPs, and a warning when a
+service has no endpoints.
 
-go build -o kube-cmd-v3 .   # build the binary
-./kube-cmd-v3
-```
+![Network map](docs/screenshots/netmap.png)
 
-`--prom` (or `PROMETHEUS_URL` env) points at Prometheus for the NET column
-(`rate(container_network_*_bytes_total[2m])`, summed per pod).
+**Pod explorer — containers, environment, volumes, events.** `↵` on a reference opens the
+configmap or secret with its values.
+
+![Pod explorer](docs/screenshots/explorer.png)
+
+**Live logs — follow, pause, scroll, switch containers.** Deployments cycle pods with `n`/`N`.
+
+![Live logs](docs/screenshots/logs.png)
+
+**Cluster tab — version, nodes, capacity and live usage.** CPU, memory, disk and pods per
+node (needs metrics-server).
+
+![Cluster tab](docs/screenshots/cluster.png)
+
+**Classic tables — Pods, Deployments, Services, Namespaces, Nodes.** Filter with `/`, act
+with the same keys as the DASH.
+
+![Classic tables](docs/screenshots/tables.png)
+
+The full walkthrough — containers blade, namespace cards, animated flow, fancy describe,
+context menus and deployment actions — lives in the [guide](docs/guide.md).
 
 ## Keys
 
-DASH:
+The essentials on the DASH (full reference in the [guide](docs/guide.md#key-reference)):
 
-| Key         | Action                              |
-|-------------|-------------------------------------|
-| `↑↓`/`jk`   | Move in the sidebar tree            |
-| `←→`/`hl`   | Collapse/expand (list) or card      |
-| `tab`       | Focus list → nodes → cards          |
-| `↵`/space   | Load NS pods on the right           |
-| `o`         | Open namespace deployments          |
-| 2nd click   | Pods blade → containers             |
-| `↵` on pod  | View containers with %              |
-| `T`         | TOP pods by usage (`s` sorts)       |
-| `esc`       | Blade back (pods → NODES)           |
-| `l` / `D`   | Pod logs / fancy describe           |
-| `x`         | Pod context menu                    |
-| `n` / `P`   | Next/previous namespace             |
-| `N`         | Namespace network map               |
-| `/`         | Filter pods (tree and blade)        |
-| `t`         | Toggle dash ↔ tables                |
-| `r`         | Refresh                             |
-| `d`         | Toggle demo mode                    |
-| click/wheel | Select, act, scroll                 |
-| right-click | Pod menu (or back)                  |
-| ctrl+click  | Same as right-click                 |
-| shift+click | Go back                             |
-| `q`         | Quit                                |
+| Key | Action |
+|-----|--------|
+| `↑↓` / `jk` | Move in the sidebar tree |
+| `←→` / `hl` | Collapse/expand namespace · move between cards |
+| `↵` / space | Load namespace pods on the right · open pod |
+| `tab` | Focus sidebar → nodes → cards |
+| `T` | TOP pods by usage (`s` sorts CPU ↔ MEM) |
+| `l` / `D` | Pod logs / fancy describe |
+| `x` / right-click | Pod context menu |
+| `o` | Namespace deployments · `+`/`-` scale · `R` rollout · `i` image |
+| `N` / `f` | Network map / animated flow |
+| `/` | Filter pods |
+| `t` | Toggle dash ↔ tables |
+| `esc` | Back one level |
+| `q` | Quit |
 
-Pod explorer:
+## Documentation
 
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `↑↓`      | Move through sections               |
-| `↵`       | Open configmap/secret               |
-| `l`       | Pod logs                            |
-| `r`       | Reload                              |
-| `esc`     | Back                                |
+The [guide](docs/guide.md) is a complete tutorial with screenshots:
 
-Namespace:
+- 🚀 [Install & requirements](docs/guide.md#install--requirements)
+- 🧭 [First run](docs/guide.md#first-run)
+- 🗺 [Views tour](docs/guide.md#views-tour)
+- ⌨️ [Full key reference](docs/guide.md#key-reference)
+- 📡 [Prometheus NET column](docs/guide.md#prometheus-net-column)
+- 🎭 [Demo mode](docs/guide.md#demo-mode)
+- 🏗 [Architecture](docs/guide.md#architecture)
+- 🛠 [Troubleshooting](docs/guide.md#troubleshooting)
 
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `↑↓←→`    | Move through cards                  |
-| `↵`/click | Open deployment                     |
-| `+`/`-`   | Scale replicas ±1                   |
-| `R`       | Rollout restart (asks first)        |
-| `i`       | Change image (asks first)           |
-| `x`       | Deployment menu                     |
-| `f`       | View animated flow                  |
-| `N`       | View network map                    |
-| `t`       | View pods in table                  |
-| `esc`     | Back to DASH                        |
-
-Network:
-
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `↑↓`      | Pick service                        |
-| `↵`/click | Service describe                    |
-| `t`       | View pods in table                  |
-| `esc`     | Back to namespace                   |
-
-Flow:
-
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `↑↓`      | Pick service                        |
-| `↵`/click | Open deployment                     |
-| `t`       | View pods in table                  |
-| `esc`     | Back to namespace                   |
-
-Deploy:
-
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `↑↓`      | Move through pods                   |
-| `↵`/click | Pod explorer                        |
-| `D`       | Fancy describe                      |
-| `l`       | Logs (cycle pods with `n`)          |
-| `x`       | Pod context menu                    |
-| `esc`     | Back                                |
-
-Logs:
-
-| Key       | Action                              |
-|-----------|-------------------------------------|
-| `f`/space | Follow/pause                        |
-| `↑↓`      | Scroll (pauses follow)              |
-| `c`       | Switch container                    |
-| `n`/`N`   | Next/previous pod (deploys)         |
-| `esc`     | Back                                |
-
-Tables:
-
-| Key       | Action                    |
-|-----------|---------------------------|
-| `1`–`6`   | Switch tab                |
-| `↑↓/jk`   | Move through the list     |
-| `↵`       | View resource detail      |
-| `l`       | Logs (pods and deploys)   |
-| `D`       | Fancy describe (pods)     |
-| `x`       | Context menu              |
-| `/`       | Filter rows               |
-| `+`/`-`   | Scale deploy (tab 2)      |
-| `R`       | Rollout deploy (tab 2)    |
-| `i`       | Image deploy (tab 2)      |
-| `n` / `N` | Next namespace / all      |
-| `t`       | Back to dash              |
-| `r`       | Refresh                   |
-| `d`       | Toggle demo mode          |
-| `q`       | Quit                      |
-
-## Layout
+## Project layout
 
 ```
 .
-├── main.go                  # entry point
+├── main.go                  # entry point (--demo, --prom)
 ├── internal/
-│   ├── k8s/
-│   │   ├── client.go        # Kubernetes client (listings)
-│   │   ├── actions.go       # restart, rollout, scale, image
-│   │   ├── resources.go     # pod, configmaps and secrets
-│   │   ├── cluster.go       # cluster summary and metrics
-│   │   ├── logs.go          # log stream, pods per deployment
-│   │   ├── describe.go      # sectioned describes and events
-│   │   ├── nsview.go        # deployments + pods per namespace
-│   │   ├── podusage.go      # per-pod usage and history
-│   │   ├── flow.go          # service → pods topology
-│   │   ├── netmap.go        # deploy → service → pods topology
-│   │   └── demo.go          # demo mode sample data
-│   └── ui/
-│       ├── model.go         # Bubble Tea state and logic
-│       ├── view.go          # view rendering
-│       ├── mouse.go         # clicks, wheel and right button
-│       ├── panel.go         # live dash (sidebar, cards, sparklines)
-│       ├── nsdash.go        # namespace and deploy dashboard
-│       ├── ctxmenu.go       # context menu and confirmations
-│       ├── deployact.go     # scale, rollout and image dialogs
-│       ├── flow.go          # animated flow view
-│       ├── netmap.go        # animated network view
-│       ├── beauty.go        # fancy pod describe
-│       ├── explorer.go      # explorer inside the pod
-│       ├── logs.go          # live log viewer
-│       ├── cluster.go       # CLUSTER view with bars
-│       └── styles.go        # theme and color palette
-└── README.md
+│   ├── k8s/                 # data layer: client, listings, actions, logs,
+│   │                        # describe, metrics, Prometheus, demo data
+│   └── ui/                  # Bubble Tea: model, view, mouse, panels, blades
+├── docs/
+│   ├── guide.md             # full tutorial
+│   └── screenshots/         # README & guide images
+├── Makefile                 # build / test / cover / vet / fmt
+└── .github/workflows/ci.yml # gofmt + vet + tests with coverage
 ```
 
-## Ideas to continue
+## Roadmap
+
+Ideas to continue (contributions welcome):
 
 - Delete stray resources with confirmation.
 - Interactive exec inside pods.
 - Events/alerts blade and compare-pods view.
 - Per-pod disk usage (via Prometheus).
 
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). In short: `make fmt`,
+`make vet` and `make test` must pass (CI runs them), and UI changes are easiest to develop
+with `go run . --demo`. Changes are tracked in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 eddyv73
