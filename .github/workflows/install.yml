@@ -93,6 +93,6 @@ jobs:
         with:
           go-version-file: go.mod
       - name: install --source
-        run: ./install.sh --source
+        run: sh install.sh --source
       - name: check the built binary
         run: ~/.local/bin/kube-cmd-v3 --version
