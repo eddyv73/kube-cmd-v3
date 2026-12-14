@@ -222,3 +222,7 @@ Tables:
 - Interactive exec inside pods.
 - Events/alerts blade and compare-pods view.
 - Per-pod disk usage (via Prometheus).
+
+## License
+
+[MIT](LICENSE)
