@@ -434,12 +434,7 @@ func (m Model) renderDetail() string {
 	vp := m.detail.vp
 	panel := stylePanel.Width(m.detailWidth() + 4).Render(vp.View())
 	footer := styleMuted.Render("  esc or ↵ to go back")
-	h := m.height - 14
-	if h < 3 {
-		h = 3
-	}
-	_ = footer
-	return lipgloss.Place(m.width-6, h+vp.Height, lipgloss.Center, lipgloss.Top,
+	return lipgloss.Place(m.width-6, vp.Height+8, lipgloss.Center, lipgloss.Top,
 		lipgloss.JoinVertical(lipgloss.Left, panel, "", footer))
 }
 

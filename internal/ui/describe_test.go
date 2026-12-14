@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"kube-cmd-v3/internal/k8s"
 )
 
@@ -39,6 +41,37 @@ func TestDetailRendersPlainLines(t *testing.T) {
 	m = update(m, detailMsg{title: "⚙ ConfigMap · x", lines: k8s.DemoConfigMapData("x")})
 	if !strings.Contains(m.View(), "retries") {
 		t.Error("el detalle simple debería mostrar las claves")
+	}
+}
+
+// El describe y el beauty no deben desbordar la altura del terminal:
+// si lo hacen, el héroe y la cabecera se salen de pantalla al hacer scroll.
+func TestDetailAndBeautyFitScreen(t *testing.T) {
+	m := sizedModel(New(nil, nil, true))
+	m = update(m, keyMsg("t"))
+	title, sections := k8s.DemoDescribeFull(k8s.KindDeployments, "api-gateway")
+	m = update(m, detailMsg{title: title, sections: sections})
+	if h := lipgloss.Height(m.View()); h > m.height {
+		t.Errorf("detail ocupa %d líneas con terminal de %d", h, m.height)
+	}
+
+	m = panelDemoModel(t)
+	m = update(m, keyMsg("down"))
+	updated, cmd := m.Update(keyMsg("D"))
+	m = updated.(Model)
+	if cmd == nil {
+		t.Fatal("D sobre un pod debería devolver un comando")
+	}
+	msg, ok := cmd().(podMsg)
+	if !ok {
+		t.Fatalf("el comando debería devolver podMsg, devolvió %T", cmd())
+	}
+	m = update(m, msg)
+	if m.beauty == nil {
+		t.Fatal("el describe elegante debería estar abierto")
+	}
+	if h := lipgloss.Height(m.View()); h > m.height {
+		t.Errorf("beauty ocupa %d líneas con terminal de %d", h, m.height)
 	}
 }
 
